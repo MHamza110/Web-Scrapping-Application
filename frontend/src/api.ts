@@ -41,6 +41,12 @@ export interface TaskOut {
   created_at: string;
 }
 
+export interface ScholarshipRequest {
+  url: string;
+  limit: number;
+  keywords?: string;
+}
+
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
 export async function preview(
@@ -86,4 +92,19 @@ export async function fetchTasks(): Promise<TaskOut[]> {
 
 export function downloadCsvUrl(filename: string): string {
   return `${API_BASE}/api/download/${encodeURIComponent(filename)}`;
+}
+
+export async function scrapeScholarships(
+  req: ScholarshipRequest
+): Promise<ScrapeResult> {
+  const resp = await fetch(`${API_BASE}/api/scrape/scholarships/advanced`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(req),
+  });
+  if (!resp.ok) {
+    const err = await resp.json().catch(() => ({ detail: "Unknown error" }));
+    throw new Error(err.detail || "Scrape failed");
+  }
+  return resp.json();
 }

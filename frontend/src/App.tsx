@@ -6,13 +6,14 @@ import { ResultsPanel } from "./components/ResultsPanel";
 import { TaskHistory } from "./components/TaskHistory";
 import type { PreviewResult, ScrapeResult } from "./api";
 
-export type ScraperType = "ecommerce" | "jobs";
+export type ScraperType = "ecommerce" | "jobs" | "scholarships";
 
 export type AppStep = "home" | "preview" | "results";
 
 const PRESET_URLS: Record<ScraperType, string> = {
   ecommerce: "http://books.toscrape.com/",
   jobs: "https://arbeitnow.com/api/",
+  scholarships: "https://www.scholarshipportal.com/",
 };
 
 export default function App() {
@@ -24,6 +25,7 @@ export default function App() {
   const [result, setResult] = useState<ScrapeResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [keywords, setKeywords] = useState<string[]>([]);
 
   const handleSelectType = (type: ScraperType) => {
     setSelectedType(type);
@@ -32,6 +34,7 @@ export default function App() {
     setPreview(null);
     setResult(null);
     setError(null);
+    setKeywords([]);
     setStep("preview");
   };
 
@@ -42,6 +45,7 @@ export default function App() {
     setPreview(null);
     setResult(null);
     setError(null);
+    setKeywords([]);
   };
 
   const handleScrapeDone = (r: ScrapeResult) => {
@@ -60,6 +64,7 @@ export default function App() {
     setPreview(null);
     setResult(null);
     setError(null);
+    setKeywords([]);
   };
 
   return (
@@ -68,7 +73,7 @@ export default function App() {
         <div className="max-w-4xl mx-auto px-6 py-4">
           <h1 className="text-2xl font-bold text-gray-900">Web Scraper</h1>
           <p className="text-sm text-gray-500">
-            Scrape product listings and job postings from any public website
+            Scrape products, jobs, scholarships and internships from any public website
           </p>
         </div>
       </header>
@@ -103,6 +108,8 @@ export default function App() {
               onPreviewDone={handlePreviewDone}
               onScrapeDone={handleScrapeDone}
               onBack={handleBack}
+              keywords={keywords}
+              onKeywordsChange={setKeywords}
             />
 
             {preview && (

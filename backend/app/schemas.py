@@ -84,3 +84,23 @@ class TaskOut(BaseModel):
 
 class ErrorResponse(BaseModel):
     detail: str
+
+
+class ScholarshipRequest(BaseModel):
+    url: str
+    limit: int = DEFAULT_LIMIT
+    selectors: SelectorsConfig | None = None
+    keywords: str | None = None
+    min_score: int = 1
+    include_full_content: bool = True
+    use_browser: bool = False
+
+    @field_validator("url")
+    @classmethod
+    def _validate_url(cls, v: str) -> str:
+        return validate_url(v)
+
+    @field_validator("limit")
+    @classmethod
+    def _clamp_limit(cls, v: int) -> int:
+        return _clamp_limit(v)

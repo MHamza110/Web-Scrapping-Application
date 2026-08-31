@@ -2,10 +2,11 @@
 
 ## Goal & Scope
 
-This project implements a **full-stack web scraping application** with two scrapers:
+This project implements a **full-stack web scraping application** with three scrapers:
 
 1. **E-commerce Products** — scrapes product listings (title, price, availability, rating, URL).
 2. **Job Listings** — scrapes job postings (title, company, location, tags, URL, posted date).
+3. **Scholarships & Internships** — extracts scholarship, internship, grant, and fellowship opportunities from any public website using keyword filtering.
 
 The user pastes any **public (no-login)** website URL, previews the available data (count, fields, sample rows), then sets a **limit** and scrapes — with hard guarantees that no full-site crawl occurs.
 
@@ -15,6 +16,7 @@ Key constraints from the planning session:
 - Scrapers must **not follow pagination** — first page only, capped at `limit`.
 - CSV files named after the website domain, stored in `backend/data/`.
 - SQLite (`backend/app.db`) tracks task history.
+- Keyword filtering for scholarships reduces false positives.
 
 ## Planning Summary
 
@@ -99,8 +101,9 @@ The project was planned iteratively with the following key decisions:
 │                        React UI (localhost:5173)                │
 │                                                                  │
 │  HomeCards          UrlForm           PreviewPanel      ResultsPanel │
-│  (2 cards)          (URL + Preview    (count + fields   (duration, table,
-│                     + Limit + Scrape)  + 3 sample rows)   CSV download)     │
+│  (3 cards)          (URL + Preview    (count + fields   (duration, table,
+│                     + Limit + Scrape   + 3 sample rows)   CSV download)     │
+│                     + keyword filters)                              │
 │         │                  │                   │                │       │
 │         └──────────────────┼───────────────────┼────────────────┘       │
 │                            │                   │                        │
@@ -113,7 +116,8 @@ The project was planned iteratively with the following key decisions:
 │                                                                      │
 │  routers/scrape.py                                              │
 │    ├─ POST /api/preview/{type}  →  pure inspection (no save)       │
-│    └─ POST /api/scrape/{type}   →  fetch → parse → CSV → DB → JSON  │
+│    ├─ POST /api/scrape/{type}   →  fetch → parse → CSV → DB → JSON  │
+│    └─ POST /api/scrape/scholarships/advanced  →  keyword filtering  │
 │                                                                      │
 │  routers/download.py                                             │
 │    ├─ GET /api/tasks          →  SQLite task history            │
@@ -124,14 +128,17 @@ The project was planned iteratively with the following key decisions:
 │    │             BeautifulSoup/lxml parse • limit enforcement    │
 │    │             CSV write • duration measurement • DB save       │
 │    ├─ ecommerce.py →  product parser (article.product_pod)        │
-│    └─ jobs.py →  JSON parser (arbeitnow format) + HTML fallback │
+│    ├─ jobs.py →  JSON parser (arbeitnow format) + HTML fallback │
+│    ├─ scholarship.py →  scholarship/internship parser            │
+│    ├─ filters.py  →  keyword filtering engine                    │
+│    └─ browser.py  →  Playwright JS-rendering support            │
 │                                                                      │
 │  security.py  →  URL validation, domain extraction, filename      │
 │                   sanitization, path traversal prevention          │
 │                                                                      │
-│  models.py    →  Task, EcommerceProduct, JobListing (ORM)          │
+│  models.py    →  Task, EcommerceProduct, JobListing, Scholarship   │
 │  schemas.py   →  PreviewRequest, ScrapeRequest, PreviewResult,     │
-│                   ScrapeResult, TaskOut (Pydantic)                  │
+│                   ScrapeResult, TaskOut, ScholarshipRequest (Pydantic)│
 └─────────────────────────────────────────────────────────────────────────┘
 │                                                                      │
 │  Storage:                                                    │
@@ -214,21 +221,40 @@ The project was planned iteratively with the following key decisions:
 | url | String | Job posting URL |
 | posted | String | Posted date |
 
+### Scholarship
+| Column | Type | Description |
+|--------|------|-------------|
+| id | Integer (PK) | Primary key |
+| task_id | Integer (FK→Task) | Linked task |
+| title | String | Scholarship/internship title |
+| organization | String | Providing organization |
+| deadline | String | Application deadline |
+| eligibility | String | Eligibility criteria |
+| amount | String | Award amount |
+| description | String | Description (up to 500 chars) |
+| url | String | Detail page URL |
+| country | String | Country/location |
+| tags | String | Matched keywords/tags |
+| posted_date | String | Posted date |
+
 ## File-by-File Breakdown
 
 ### Backend
 
 | File | Responsibility |
 |------|---------------|
-| `app/config.py` | Centralized config: `DATA_DIR`, `DB_PATH`, `CORS_ORIGIN`, `DEFAULT_LIMIT`, `MAX_LIMIT`, `REQUEST_TIMEOUT`, `REQUEST_DELAY`, `BROWSER_UA` |
+| `app/config.py` | Centralized config: `DATA_DIR`, `DB_PATH`, `CORS_ORIGIN`, `DEFAULT_LIMIT`, `MAX_LIMIT`, `REQUEST_TIMEOUT`, `REQUEST_DELAY`, `BROWSER_UA`, `USE_PLAYWRIGHT`, `PLAYWRIGHT_HEADLESS`, `PLAYWRIGHT_TIMEOUT` |
 | `app/db.py` | SQLAlchemy `engine`, `SessionLocal`, `Base` |
-| `app/models.py` | ORM models: `Task`, `EcommerceProduct`, `JobListing` |
-| `app/schemas.py` | Pydantic schemas: `PreviewRequest`, `ScrapeRequest`, `PreviewResult`, `ScrapeResult`, `TaskOut` |
+| `app/models.py` | ORM models: `Task`, `EcommerceProduct`, `JobListing`, `Scholarship` |
+| `app/schemas.py` | Pydantic schemas: `PreviewRequest`, `ScrapeRequest`, `PreviewResult`, `ScrapeResult`, `TaskOut`, `ScholarshipRequest` |
 | `app/security.py` | `validate_url()` (scheme check), `domain_from_url()`, `safe_filename()` (sanitize to `[A-Za-z0-9._-]`), `is_safe_data_filename()` (traversal check) |
 | `app/scrapers/base.py` | `BaseScraper`: async httpx client, `fetch()`, abstract `parse()`, `preview()` (no-save inspection), `scrape()` (parse → limit → CSV → DB → result), `resolve()` (safe file path resolution) |
 | `app/scrapers/ecommerce.py` | `EcommerceScraper`: BeautifulSoup parser for `article.product_pod` |
 | `app/scrapers/jobs.py` | `JobsScraper`: JSON parser (arbeitnow format) + HTML fallback (`.job-card` selectors) |
-| `app/routers/scrape.py` | Endpoints: `POST /api/preview/{type}`, `POST /api/scrape/{type}` |
+| `app/scrapers/scholarship.py` | `ScholarshipScraper`: extracts scholarships/internships with keyword filtering |
+| `app/scrapers/filters.py` | `filter_records()`, `score_item()`, `is_scholarship_or_internship()` — keyword filtering engine |
+| `app/scrapers/browser.py` | `PlaywrightScraper`: optional JS-rendering support via Playwright |
+| `app/routers/scrape.py` | Endpoints: `POST /api/preview/{type}`, `POST /api/scrape/{type}`, `POST /api/scrape/scholarships/advanced` |
 | `app/routers/download.py` | Endpoints: `GET /api/tasks`, `GET /api/download/{filename}` |
 | `app/main.py` | FastAPI app factory: CORS middleware, router registration, `Base.metadata.create_all()` |
 | `requirements.txt` | Python dependencies |
@@ -237,10 +263,10 @@ The project was planned iteratively with the following key decisions:
 
 | File | Responsibility |
 |------|---------------|
-| `src/App.tsx` | App shell: state management (home → preview → results flow), type selection |
+| `src/App.tsx` | App shell: state management (home → preview → results flow), type selection, keyword/minScore state |
 | `src/api.ts` | API client functions + TypeScript interfaces for all response models |
-| `src/components/HomeCards.tsx` | Two selection cards (E-commerce / Jobs) with icons |
-| `src/components/UrlForm.tsx` | URL input, Preview button, Limit input, Scrape button, loading states |
+| `src/components/HomeCards.tsx` | Three selection cards (E-commerce / Jobs / Scholarships) with icons |
+| `src/components/UrlForm.tsx` | URL input, Preview button, Limit input, Scrape button, keyword filters (scholarships), loading states |
 | `src/components/PreviewPanel.tsx` | Estimated count, fields badges, 3 sample rows table |
 | `src/components/ResultsPanel.tsx` | Duration badge, summary, data table, CSV download card |
 | `src/components/DataTable.tsx` | Reusable data table with URL link rendering |
@@ -270,8 +296,8 @@ The project was planned iteratively with the following key decisions:
 - **Scheduling**: periodic scraping (APScheduler/Celery beat) — explicitly out of scope now.
 - **Authentication**: support authenticated scraping (cookies, headers).
 - **Proxy rotation**: rotate IP addresses for large-scale scraping.
-- **Playwright integration**: handle JavaScript-rendered SPAs (e.g., current arbeitnow.com).
 - **Streaming results**: return records as a stream for large limits.
+- **Multi-page scraping**: optional pagination following with depth limit.
 
 ### Note on arbeitnow.com
 

@@ -1,5 +1,5 @@
 import { ScraperType } from "../App";
-import { FiShoppingBag, FiBriefcase } from "react-icons/fi";
+import { FiShoppingBag, FiBriefcase, FiAward } from "react-icons/fi";
 
 interface HomeCardsProps {
   onSelect: (type: ScraperType) => void;
@@ -18,7 +18,7 @@ export function HomeCards({ onSelect }: HomeCardsProps) {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-3xl mx-auto">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-4xl mx-auto">
         <button
           onClick={() => onSelect("ecommerce")}
           className="group bg-white border-2 border-gray-200 rounded-xl p-8 text-center transition-all duration-200 hover:border-blue-400 hover:shadow-xl hover:-translate-y-1"
@@ -46,6 +46,21 @@ export function HomeCards({ onSelect }: HomeCardsProps) {
           </h3>
           <p className="text-gray-600 text-sm">
             Scrape job postings (titles, companies, locations, tags)
+          </p>
+        </button>
+
+        <button
+          onClick={() => onSelect("scholarships")}
+          className="group bg-white border-2 border-gray-200 rounded-xl p-8 text-center transition-all duration-200 hover:border-purple-400 hover:shadow-xl hover:-translate-y-1"
+        >
+          <div className="w-16 h-16 bg-purple-100 rounded-full flex items-center justify-center mx-auto mb-4 group-hover:bg-purple-200 transition-colors">
+            <FiAward className="text-3xl text-purple-600" />
+          </div>
+          <h3 className="text-xl font-semibold text-gray-900 mb-2">
+            Scholarships & Internships
+          </h3>
+          <p className="text-gray-600 text-sm">
+            Extract scholarships, internships, grants from any website
           </p>
         </button>
       </div>

@@ -39,3 +39,20 @@ class JobListing(Base):
     tags = Column(String, nullable=True)
     url = Column(String, nullable=True)
     posted = Column(String, nullable=True)
+
+
+class Scholarship(Base):
+    __tablename__ = "scholarships"
+
+    id = Column(Integer, primary_key=True, index=True)
+    task_id = Column(Integer, ForeignKey("tasks.id"), nullable=False)
+    title = Column(String, nullable=False)
+    organization = Column(String, nullable=True)
+    deadline = Column(String, nullable=True)
+    eligibility = Column(String, nullable=True)
+    amount = Column(String, nullable=True)
+    description = Column(String, nullable=True)
+    url = Column(String, nullable=True)
+    country = Column(String, nullable=True)
+    tags = Column(String, nullable=True)
+    posted_date = Column(String, nullable=True)

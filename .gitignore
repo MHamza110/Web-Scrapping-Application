@@ -1,17 +1,32 @@
-backend/data/
-backend/app.db
-backend/__pycache__/
-backend/app/__pycache__/
-backend/app/scrapers/__pycache__/
-backend/app/routers/__pycache__/
-**/*.pyc
+# Python
+__pycache__/
+*.pyc
+*.pyo
 .venv/
 venv/
 env/
-frontend/node_modules/
-frontend/dist/
-frontend/build/
-.env
-.env.*
+*.db
+backend/data/*.csv
 *.log
+
+# Node
+node_modules/
+dist/
+.vite/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# OS
 .DS_Store
+Thumbs.db
+
+# Env
+.env
+.env.local
+.env.*.local
+
+# Playwright
+playwright-browsers/

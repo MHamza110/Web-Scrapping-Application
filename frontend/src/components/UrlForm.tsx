@@ -1,5 +1,5 @@
 import { ScraperType } from "../App";
-import { preview, scrape, type PreviewResult, type ScrapeResult } from "../api";
+import { preview, scrape, scrapeScholarships, type PreviewResult, type ScrapeResult, type ScholarshipRequest } from "../api";
 import { FiSearch, FiDownload, FiLoader, FiArrowLeft } from "react-icons/fi";
 
 interface UrlFormProps {
@@ -16,12 +16,41 @@ interface UrlFormProps {
   onPreviewDone: (v: PreviewResult) => void;
   onScrapeDone: (v: ScrapeResult) => void;
   onBack: () => void;
+  keywords: string[];
+  onKeywordsChange: (v: string[]) => void;
 }
 
 const TYPE_LABELS: Record<ScraperType, string> = {
   ecommerce: "E-commerce Products",
   jobs: "Job Listings",
+  scholarships: "Scholarships & Internships",
 };
+
+const PRESET_KEYWORDS = [
+  { id: "scholarship", label: "Scholarship", value: "scholarship" },
+  { id: "fully-funded", label: "Fully Funded", value: "fully funded" },
+  { id: "partial-funded", label: "Partial Funded", value: "partial funded" },
+  { id: "internship", label: "Internship", value: "internship" },
+  { id: "paid-internship", label: "Paid Internship", value: "paid internship" },
+  { id: "grant", label: "Grant", value: "grant" },
+  { id: "fellowship", label: "Fellowship", value: "fellowship" },
+  { id: "stipend", label: "Stipend", value: "stipend" },
+  { id: "financial-aid", label: "Financial Aid", value: "financial aid" },
+  { id: "tuition-waiver", label: "Tuition Waiver", value: "tuition waiver" },
+  { id: "exchange-program", label: "Exchange Program", value: "exchange program" },
+  { id: "research-assistant", label: "Research Assistant", value: "research assistant" },
+  { id: "teaching-assistant", label: "Teaching Assistant", value: "teaching assistant" },
+  { id: "study-abroad", label: "Study Abroad", value: "study abroad" },
+  { id: "summer-program", label: "Summer Program", value: "summer program" },
+  { id: "volunteer", label: "Volunteer", value: "volunteer program" },
+  { id: "trainee", label: "Trainee", value: "trainee" },
+  { id: "apprentice", label: "Apprentice", value: "apprentice" },
+  { id: "placement", label: "Placement", value: "placement" },
+  { id: "award", label: "Award", value: "award" },
+  { id: "funding", label: "Funding", value: "funding" },
+  { id: "sponsorship", label: "Sponsorship", value: "sponsorship" },
+  { id: "opportunity", label: "Opportunity", value: "opportunity" },
+];
 
 const LIMIT_MAX = 200;
 
@@ -39,6 +68,8 @@ export function UrlForm({
   onPreviewDone,
   onScrapeDone,
   onBack,
+  keywords,
+  onKeywordsChange,
 }: UrlFormProps) {
   const clampLimit = (v: number) => Math.max(1, Math.min(LIMIT_MAX, v));
 
@@ -66,7 +97,17 @@ export function UrlForm({
     onLoadingChange(true);
     onError(null);
     try {
-      const data = await scrape(selectedType, url, validLimit);
+      let data: ScrapeResult;
+      if (selectedType === "scholarships") {
+        const req: ScholarshipRequest = {
+          url,
+          limit: validLimit,
+          keywords: keywords.length > 0 ? keywords.join(", ") : undefined,
+        };
+        data = await scrapeScholarships(req);
+      } else {
+        data = await scrape(selectedType, url, validLimit);
+      }
       onScrapeDone(data);
     } catch (e) {
       onError(e instanceof Error ? e.message : "Scrape failed");
@@ -75,7 +116,24 @@ export function UrlForm({
     }
   };
 
+  const toggleKeyword = (value: string) => {
+    if (keywords.includes(value)) {
+      onKeywordsChange(keywords.filter((k) => k !== value));
+    } else {
+      onKeywordsChange([...keywords, value]);
+    }
+  };
+
+  const selectAllKeywords = () => {
+    onKeywordsChange(PRESET_KEYWORDS.map((k) => k.value));
+  };
+
+  const clearAllKeywords = () => {
+    onKeywordsChange([]);
+  };
+
   const showScrapeStep = !!previewResult && !result;
+  const isScholarships = selectedType === "scholarships";
 
   return (
     <div className="bg-white rounded-xl shadow-lg border border-gray-200 p-6 mb-6">
@@ -107,6 +165,53 @@ export function UrlForm({
             placeholder="https://example.com"
           />
         </div>
+
+        {isScholarships && (
+          <div className="p-4 bg-purple-50 border border-purple-200 rounded-lg">
+            <div className="flex items-center justify-between mb-3">
+              <label className="block text-sm font-medium text-gray-700">
+                Select Keywords to Filter
+              </label>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={selectAllKeywords}
+                  className="text-xs px-2 py-1 bg-purple-600 text-white rounded hover:bg-purple-700 transition-colors"
+                >
+                  Select All
+                </button>
+                <button
+                  type="button"
+                  onClick={clearAllKeywords}
+                  className="text-xs px-2 py-1 bg-gray-500 text-white rounded hover:bg-gray-600 transition-colors"
+                >
+                  Clear
+                </button>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {PRESET_KEYWORDS.map((kw) => (
+                <button
+                  key={kw.id}
+                  type="button"
+                  onClick={() => toggleKeyword(kw.value)}
+                  className={`px-3 py-1.5 text-sm rounded-full border transition-all ${
+                    keywords.includes(kw.value)
+                      ? "bg-purple-600 text-white border-purple-600"
+                      : "bg-white text-gray-700 border-gray-300 hover:border-purple-400 hover:bg-purple-100"
+                  }`}
+                >
+                  {kw.label}
+                </button>
+              ))}
+            </div>
+            <p className="text-xs text-gray-500 mt-3">
+              {keywords.length === 0
+                ? "No keywords selected - will show all scholarship/internship content"
+                : `${keywords.length} keyword(s) selected`}
+            </p>
+          </div>
+        )}
 
         {!previewResult && (
           <button

@@ -21,10 +21,13 @@ class BaseScraper:
     scraper_type: str = "base"
     fields: List[str] = []
 
-    def __init__(self) -> None:
+    def __init__(self, stealth: bool = False) -> None:
+        self._stealth = stealth
+        from .stealth import get_random_headers
+        headers = get_random_headers() if stealth else {"User-Agent": BROWSER_UA}
         self.client = httpx.AsyncClient(
             timeout=REQUEST_TIMEOUT,
-            headers={"User-Agent": BROWSER_UA},
+            headers=headers,
         )
 
     async def close(self) -> None:
@@ -36,8 +39,21 @@ class BaseScraper:
     async def __aexit__(self, *exc) -> None:
         await self.close()
 
-    async def fetch(self, url: str) -> httpx.Response:
+    async def fetch(self, url: str, use_browser: bool = False) -> httpx.Response:
         await asyncio.sleep(REQUEST_DELAY)
+        if use_browser:
+            try:
+                from .browser import browser_fetch
+                content = await browser_fetch(url)
+                if content:
+                    import httpx as httpx_mod
+                    return httpx_mod.Response(
+                        200,
+                        content=content.encode("utf-8"),
+                        headers={"content-type": "text/html; charset=utf-8"},
+                    )
+            except Exception:
+                pass
         try:
             response = await self.client.get(url, follow_redirects=True)
         except httpx.RequestError as exc:
@@ -263,8 +279,8 @@ class BaseScraper:
                     break
         return records
 
-    async def preview(self, url: str, selectors: Dict[str, Any] | None = None) -> dict:
-        response = await self.fetch(url)
+    async def preview(self, url: str, selectors: Dict[str, Any] | None = None, use_browser: bool = False) -> dict:
+        response = await self.fetch(url, use_browser=use_browser)
         content_type = response.headers.get("content-type", "text/html")
         text = response.text
         domain = domain_from_url(url)
@@ -286,9 +302,9 @@ class BaseScraper:
             "sample": sample,
         }
 
-    async def scrape(self, url: str, limit: int, db_session=None, selectors: Dict[str, Any] | None = None) -> ScrapeResult:
+    async def scrape(self, url: str, limit: int, db_session=None, selectors: Dict[str, Any] | None = None, use_browser: bool = False) -> ScrapeResult:
         start = time.perf_counter()
-        response = await self.fetch(url)
+        response = await self.fetch(url, use_browser=use_browser)
         content_type = response.headers.get("content-type", "text/html")
 
         if selectors:
